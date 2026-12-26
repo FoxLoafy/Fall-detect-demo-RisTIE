@@ -211,6 +211,10 @@ else:
     st.caption(
         "Izinkan akses kamera pada browser untuk menjalankan deteksi secara langsung (berfungsi di lokal maupun web publik)."
     )
+    st.warning(
+        "**Catatan:** Mode webcam pada versi web publik (Streamlit Community Cloud) dapat mengalami "
+        "**delay sekitar 3 detik** karena keterbatasan resource CPU server dan latensi jaringan WebRTC."
+    )
 
     detector.conf_thr = conf_thr
     detector.fall_speed_thr = fall_speed_thr
