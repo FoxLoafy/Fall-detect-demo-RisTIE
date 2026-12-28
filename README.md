@@ -2,8 +2,8 @@
 
 Aplikasi web publik berbasis **Computer Vision** untuk mendeteksi insiden **orang terjatuh/pingsan (*fall detection*)** secara otomatis dari video rekaman CCTV maupun siaran langsung webcam. Proyek ini dibuat sebagai **Tugas Besar Training Ristie: End-to-End AI Web Deployment**, yang mengintegrasikan proses pelatihan model Deep Learning (`YOLO26n`), optimasi inferensi (`ONNX Runtime`), pengembangan antarmuka web (`Streamlit` + `WebRTC`), dan *deployment* global ke cloud.
 
-- 🌐 **Live Demo (Website Publik):** `[https://fall-detect-demo-ristie.streamlit.app/]`
-- 📂 **Repository GitHub:** `[https://github.com/FoxLoafy/Fall-detect-demo-RisTIE/]`
+- 🌐 **Live Demo (Website Publik):** [https://fall-detect-demo-ristie.streamlit.app/](https://fall-detect-demo-ristie.streamlit.app/)
+- 📂 **Repository GitHub:** [https://github.com/FoxLoafy/Fall-detect-demo-RisTIE/](https://github.com/FoxLoafy/Fall-detect-demo-RisTIE/)
 
 ---
 
@@ -58,20 +58,22 @@ Model AI dilatih sendiri menggunakan GPU **Tesla T4** di Google Colab dengan fra
 | :--- | :--- | :--- |
 | **1** | **Cek GPU Ready** | Instalasi/pembaruan pustaka `ultralytics` dan `kagglehub`, serta verifikasi ketersediaan akselerasi GPU (`torch.cuda.is_available()` → Tesla T4). |
 | **2** | **Download 3 Dataset** | Mengunduh 3 dataset dari Kaggle secara otomatis menggunakan fungsi cache `get_dataset()` agar tidak mengunduh ulang: `uttejkumarkandagatla/fall-detection-dataset` (Dataset 1), `simuletic/cctv-incident-dataset-fall-and-lying-down-detection` (Dataset 2), dan `payutch/fall-video-dataset` (Dataset 3 - video). |
-| **3** | **Cek Struktur & ID Kelas** | Memeriksa hierarki folder serta memindai ID kelas di file label `.txt`. Dataset 1 memiliki ID `[0, 1, 2]`, Dataset 2 memiliki ID `[0, 1]`, sedangkan Dataset 3 berupa kumpulan video `Fall` dan `No_Fall` (tanpa label bounding box). |
+| **3** | **Cek Struktur & ID Kelas** | Memeriksa hierarki folder (kedalaman `level <= 3`) serta memindai ID kelas di file label `.txt`. Dataset 1 memiliki ID `[0, 1, 2]` (374 train, 111 val), Dataset 2 memiliki ID `[0, 1]` (111 gambar & 111 label), sedangkan Dataset 3 berupa kumpulan video `Fall` (3.140 video) dan `No_Fall` (3.848 video) tanpa label bounding box. |
 | **4** | **Penggabungan Dataset 1 & 2** | Memverifikasi kesesuaian `dataset.yaml` Dataset 2 (`0: laying`, `1: standing`), lalu menyalin dan menggabungkan kedua dataset ke `/content/merged_fall_dataset`. Dataset 2 dibagi otomatis **80% train / 20% val** (`random.seed(42)`). File diberi awalan `ds1_` dan `ds2_` agar tidak bentrok. Total data: **462 train, 134 val** (DS1: 374/111, DS2: 88/23). |
 | **5** | **Pembuatan `data.yaml`** | Membuat konfigurasi dataset `/content/data.yaml` yang menunjuk ke folder train/val gabungan dengan `nc: 3` (`0: lying`, `1: standing`, `2: sitting`). |
-| **6** | **Training `yolo26n.pt`** | Melatih model dengan `epochs=60`, `imgsz=640`, `batch=16`, dan `patience=15` (*early stopping*). Training berhenti otomatis di epoch 39 karena tidak ada peningkatan signifikan dalam 15 epoch terakhir; bobot terbaik diambil dari **epoch 24** (`best.pt`, **5.5 MB**). |
-| **7** | **Uji Model ke Dataset 3 (Opsional)** | Mengambil sampel acak 1 video `Fall` dan 1 video `No_Fall` dari Dataset 3 (`Raw_Video`), menjalankan prediksi (`conf=0.30`, `stream=True`), lalu mengunduh hasilnya untuk inspeksi visual di lokal. |
-| **8** | **Export ke ONNX & Download** | Mengekspor `best.pt` menjadi format portabel **ONNX** (`imgsz=416`, opset 18, dioptimasi dengan `onnxslim`) menghasilkan `best.onnx` (**9.3 MB**). Kedua file bobot (`best.onnx` dan `best.pt`) diunduh untuk kebutuhan integrasi web. |
+| **6** | **Training `yolo26n.pt`** | Melatih model (`name="fall_detection_model_v2"`) dengan `epochs=60`, `imgsz=640`, `batch=16`, `patience=15` (*early stopping*), dan optimizer `AdamW`. Training berhenti otomatis di **epoch 55** (durasi **0,178 jam**) karena tidak ada peningkatan signifikan dalam 15 epoch terakhir; bobot terbaik diambil dari **epoch 40** (`best.pt`, **5,5 MB**). |
+| **7** | **Uji Model ke Dataset 3 (Opsional)** | Mengambil sampel acak 1 video `Fall` (`S_M_240.mp4`) dan 1 video `No_Fall` (`C_M_34_resized.mp4`) dari Dataset 3 (`Raw_Video`), menjalankan prediksi (`conf=0.30`, `stream=True`), lalu mengunduh hasilnya (`.avi`) untuk inspeksi visual di lokal. |
+| **8** | **Export ke ONNX & Download** | Mengekspor `best.pt` menjadi format portabel **ONNX** (`imgsz=416`, opset 18, graf disederhanakan dari 405 ke 368 node) menghasilkan `best.onnx` (**9,3 MB**, output shape `(1, 7, 3549)`). Kedua file bobot (`best.onnx` dan `best.pt`) diunduh untuk kebutuhan integrasi web. |
 
-### 📊 Hasil Evaluasi Validasi Model Terbaik (Epoch 24)
-| Kelas | Precision (P) | Recall (R) | mAP@50 | mAP@50-95 |
-| :--- | :---: | :---: | :---: | :---: |
-| **All Classes** | **0.753** | **0.740** | **0.801** | **0.619** |
-| `lying` | 0.873 | 0.940 | 0.954 | 0.765 |
-| `standing` | 0.826 | 0.594 | 0.714 | 0.503 |
-| `sitting` | 0.561 | 0.684 | 0.735 | 0.590 |
+### 📊 Hasil Evaluasi Validasi Model Terbaik (Epoch 40)
+Evaluasi pada **134 gambar validasi (137 *instances*)** dengan kecepatan GPU `1.3ms preprocess, 3.2ms inference, 2.8ms postprocess`:
+
+| Kelas | Images | Instances | Precision (P) | Recall (R) | mAP@50 | mAP@50-95 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **All Classes** | **134** | **137** | **0.841** | **0.795** | **0.839** | **0.636** |
+| `lying` | 95 | 95 | 0.971 | 0.926 | 0.970 | 0.806 |
+| `standing` | 22 | 23 | 0.846 | 0.826 | 0.862 | 0.556 |
+| `sitting` | 19 | 19 | 0.705 | 0.632 | 0.684 | 0.546 |
 
 > **Alasan menggunakan ONNX (`imgsz=416`):** Format `.onnx` memungkinkan inferensi dijalankan langsung oleh `onnxruntime` tanpa harus memasang PyTorch/Ultralytics yang berat di server cloud. Ini membuat proses *deployment* lebih cepat, ukuran container jauh lebih ringan, dan penggunaan RAM tetap aman.
 
@@ -165,8 +167,8 @@ def video_frame_callback(frame: av.VideoFrame) -> av.VideoFrame:
 
 1. **Clone repository:**
    ```bash
-   git clone [Masukkan Link Repo GitHub Kamu]
-   cd [Nama Folder Repo]
+   git clone [https://github.com/FoxLoafy/Fall-detect-demo-RisTIE.git](https://github.com/FoxLoafy/Fall-detect-demo-RisTIE.git)
+   cd Fall-detect-demo-RisTIE
    ```
 2. **Install dependensi:**
    ```bash
